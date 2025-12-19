@@ -1,0 +1,141 @@
+mods:
+1. fake virus
+setTimeout(function () {
+
+  // ===== Overlay =====
+  var overlay = document.createElement("div");
+  overlay.style.position = "fixed";
+  overlay.style.top = "0";
+  overlay.style.left = "0";
+  overlay.style.width = "100%";
+  overlay.style.height = "100%";
+  overlay.style.background = "rgba(0,0,0,0.85)";
+  overlay.style.zIndex = "99999";
+  overlay.style.fontFamily = "Arial";
+  document.body.appendChild(overlay);
+
+  // ===== Virus Window =====
+  var box = document.createElement("div");
+  box.style.width = "340px";
+  box.style.background = "#111";
+  box.style.border = "2px solid red";
+  box.style.color = "white";
+  box.style.padding = "15px";
+  box.style.position = "absolute";
+  box.style.top = "50%";
+  box.style.left = "50%";
+  box.style.transform = "translate(-50%, -50%)";
+  box.style.textAlign = "center";
+
+  box.innerHTML = `
+    <h3 style="color:red">⚠ CRITICAL VIRUS ⚠</h3>
+    <p>System instability detected.</p>
+    <p><b>Mini Scan Required</b></p>
+    <button id="startGame" style="background:red;color:white;border:none;padding:6px;cursor:pointer;">
+      Start Scan
+    </button>
+  `;
+
+  overlay.appendChild(box);
+
+  // ===== Minigame =====
+  document.getElementById("startGame").onclick = function () {
+    box.innerHTML = `
+      <p>Click the button <b>5 times in 3 seconds</b></p>
+      <h2 id="count">0</h2>
+      <button id="tap" style="font-size:18px;padding:10px;">CLICK FAST</button>
+    `;
+
+    var count = 0;
+    var done = false;
+
+    document.getElementById("tap").onclick = function () {
+      count++;
+      document.getElementById("count").innerText = count;
+      if (count >= 5) {
+        done = true;
+        overlay.remove();
+        alert("✔ Virus removed successfully.");
+      }
+    };
+
+    setTimeout(function () {
+      if (!done) blueScreen();
+    }, 3000);
+  };
+
+  // ===== Fake Blue Screen =====
+  function blueScreen() {
+    overlay.innerHTML = "";
+    overlay.style.background = "#0078D7";
+    overlay.style.color = "white";
+    overlay.style.fontFamily = "Segoe UI, Arial";
+    overlay.innerHTML = `
+      <div style="padding:40px;">
+        <h1>:(</h1>
+        <p>Your PC ran into a problem and needs to restart.</p>
+        <p>STOP CODE: FAKE_VIRUS_DETECTED</p>
+        <p style="margin-top:30px;">Collecting error info...</p>
+        <p>0% complete</p>
+      </div>
+    `;
+  }
+
+}, 1200);
+
+2. hot babes
+setTimeout(function () {
+
+  var totalPopups = 5;
+  var closed = 0;
+  var active = true;
+
+  function spawnPopup() {
+    if (!active) return;
+
+    var pop = document.createElement("div");
+    pop.style.position = "fixed";
+    pop.style.width = "220px";
+    pop.style.background = "#fff";
+    pop.style.border = "2px solid #ff00aa";
+    pop.style.boxShadow = "0 0 10px #ff00aa";
+    pop.style.fontFamily = "Arial";
+    pop.style.zIndex = "99999";
+    pop.style.top = Math.random() * 70 + "%";
+    pop.style.left = Math.random() * 70 + "%";
+
+    pop.innerHTML = `
+      <div style="background:#ff00aa;color:white;padding:4px;font-weight:bold;">
+        🔥 HOT BABES 🔥
+      </div>
+      <div style="padding:8px;color:black;font-size:13px;">
+        Singles near you are waiting!<br><br>
+        <button style="background:#ff00aa;color:white;border:none;padding:5px;cursor:pointer;">
+          CLICK HERE
+        </button>
+      </div>
+    `;
+
+    pop.querySelector("button").onclick = function () {
+      pop.remove();
+      closed++;
+      if (closed >= totalPopups) {
+        active = false;
+        alert("All popups closed. Scam defeated ✔");
+      }
+    };
+
+    document.body.appendChild(pop);
+  }
+
+  // spawn popups slowly
+  var interval = setInterval(function () {
+    if (!active) {
+      clearInterval(interval);
+      return;
+    }
+    spawnPopup();
+  }, 1200);
+
+}, 1500);
+

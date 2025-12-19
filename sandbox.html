@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Advanced Pixel Sandbox</title>
+<style>
+body {
+  background: #111;
+  display: flex;
+  justify-content: center;
+  margin: 0;
+  color: #fff;
+  font-family: sans-serif;
+  height: 100vh;
+  align-items: center;
+}
+.container {
+  display: flex;
+  gap: 10px;
+}
+canvas {
+  image-rendering: pixelated;
+  border: 2px solid #444;
+  cursor: crosshair;
+  background: #222;
+}
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 15px;
+}
+.palette, .speed-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.palette button, .speed-buttons button {
+  width: 90px;
+  height: 35px;
+  border: 2px solid #444;
+  background: #222;
+  cursor: pointer;
+  color: #fff;
+  font-size: 12px;
+}
+.palette button.selected, .speed-buttons button.selected {
+  border-color: #00b4ff;
+}
+input[type=range] {
+  writing-mode: bt-lr;
+  -webkit-appearance: slider-vertical;
+  width: 20px;
+  height: 150px;
+}
+label {
+  font-size: 12px;
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <canvas id="canvas" width="500" height="500"></canvas>
+  <div class="sidebar">
+    <div class="palette" id="palette"></div>
+    <label>Size
+      <input type="range" id="sizeSlider" min="1" max="5" value="1">
+    </label>
+    <div class="speed-buttons">
+      <button data-speed="0.5">Slow</button>
+      <button data-speed="1" class="selected">Normal</button>
+      <button data-speed="2">Fast</button>
+    </div>
+    <label>Upload Custom Element
+      <input type="file" id="uploadFile" accept="image/png, image/jpeg">
+    </label>
+    <label>Background Color
+      <input type="color" id="bgColor" value="#222222">
+    </label>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+const W = 500, H = 500;
+const grid = Array.from({ length: H }, () => Array(W).fill(null));
+let pixelSize = 1;
+let simSpeed = 1;
+
+// =======================
+// Objects & Palette
+// =======================
+const objects = [
+  { name: "Tree", pixels:["00100","01110","01110","11111","00100"],
+    colors:["transparent","green","green","green","transparent",
+            "green","green","green","green","green",
+            "green","green","green","green","green",
+            "brown","brown","brown","brown","brown",
+            "transparent","brown","brown","brown","transparent"]
+  },
+  { name: "Rock", pixels:["0110","1111","1111","0110"],
+    colors:["transparent","gray","gray","transparent",
+            "gray","gray","gray","gray",
+            "gray","gray","gray","gray",
+            "transparent","gray","gray","transparent"]
+  },
+  { name: "Water", pixels:["111","111","111"],
+    colors:["blue","blue","blue","blue","blue","blue","blue","blue","blue"]
+  },
+  { name: "Sand", pixels:["111","111","111"],
+    colors:["yellow","yellow","yellow","yellow","yellow","yellow","yellow","yellow","yellow"]
+  },
+  { name: "Lava", pixels:["111","111","111"],
+    colors:["orange","orange","orange","orange","red","orange","orange","orange","orange"]
+  },
+  { name: "Grass", pixels:["111","111"], colors:["green","green","green","green","green","green"]}
+];
+
+let selectedObject = null;
+const paletteDiv = document.getElementById("palette");
+
+// Create buttons
+function createPalette() {
+  paletteDiv.innerHTML = "";
+  objects.forEach(obj => {
+    const btn = document.createElement("button");
+    btn.innerText = obj.name;
+    btn.addEventListener("click", () => {
+      selectedObject = obj;
+      document.querySelectorAll(".palette button").forEach(b => b.classList.remove("selected"));
+      btn.classList.add("selected");
+    });
+    paletteDiv.appendChild(btn);
+  });
+}
+createPalette();
+
+// =======================
+// Canvas Placement
+// =======================
+const sizeSlider = document.getElementById("sizeSlider");
+let isMouseDown = false;
+
+canvas.addEventListener("mousedown", () => isMouseDown=true);
+canvas.addEventListener("mouseup", () => isMouseDown=false);
+canvas.addEventListener("mouseleave", () => isMouseDown=false);
+
+canvas.addEventListener("mousemove", (e)=>{
+  if(isMouseDown && selectedObject){
+    const rect = canvas.getBoundingClientRect();
+    const ox = Math.floor(e.clientX - rect.left);
+    const oy = Math.floor(e.clientY - rect.top);
+    const scale = parseInt(sizeSlider.value);
+    placeObject(ox, oy, selectedObject, scale);
+  }
+});
+canvas.addEventListener("mousedown",(e)=>{
+  if(selectedObject){
+    const rect = canvas.getBoundingClientRect();
+    const ox = Math.floor(e.clientX - rect.left);
+    const oy = Math.floor(e.clientY - rect.top);
+    const scale = parseInt(sizeSlider.value);
+    placeObject(ox, oy, selectedObject, scale);
+  }
+});
+
+function placeObject(x, y, obj, scale){
+  const rows = obj.pixels.length;
+  const cols = obj.pixels[0].length;
+  let colorIndex = 0;
+  for(let sy=0;sy<rows;sy++){
+    for(let sx=0;sx<cols;sx++){
+      if(obj.pixels[sy][sx]==="1"){
+        for(let dx=0;dx<scale;dx++){
+          for(let dy=0;dy<scale;dy++){
+            const px = x + sx*scale + dx;
+            const py = y + sy*scale + dy;
+            if(px>=0 && px<W && py>=0 && py<H){
+              grid[py][px] = obj.colors[colorIndex];
+            }
+          }
+        }
+      }
+      colorIndex++;
+    }
+  }
+}
+
+// =======================
+// Simulation Update
+// =======================
+function update(){
+  for(let s=0;s<simSpeed;s++){
+    // Gravity
+    for(let y=H-2;y>=0;y--){
+      for(let x=0;x<W;x++){
+        if(grid[y][x] && !grid[y+1][x]){
+          grid[y+1][x] = grid[y][x];
+          grid[y][x] = null;
+        }
+      }
+    }
+    // Water flow
+    for(let y=H-1;y>=0;y--){
+      for(let x=0;x<W;x++){
+        if(grid[y][x]==="blue"){
+          const dir = Math.random()<0.5?-1:1;
+          const nx = x+dir;
+          if(nx>=0 && nx<W && !grid[y][nx]){
+            grid[y][nx] = "blue";
+            grid[y][x] = null;
+          }
+        }
+      }
+    }
+    // Lava destroys
+    for(let y=1;y<H-1;y++){
+      for(let x=1;x<W-1;x++){
+        if(grid[y][x]==="orange" || grid[y][x]==="red"){
+          [[x,y+1],[x,y-1],[x-1,y],[x+1,y]].forEach(([nx,ny])=>{
+            if(grid[ny][nx] && grid[ny][nx]!=="orange" && grid[ny][nx]!=="red") grid[ny][nx]=null;
+          });
+        }
+      }
+    }
+  }
+}
+
+function draw(){
+  ctx.fillStyle = document.getElementById("bgColor").value;
+  ctx.fillRect(0,0,W,H);
+  for(let y=0;y<H;y++){
+    for(let x=0;x<W;x++){
+      if(grid[y][x]){
+        ctx.fillStyle = grid[y][x];
+        ctx.fillRect(x,y,pixelSize,pixelSize);
+      }
+    }
+  }
+}
+
+function loop(){ update(); draw(); requestAnimationFrame(loop); }
+loop();
+
+// =======================
+// Speed buttons
+// =======================
+document.querySelectorAll(".speed-buttons button").forEach(btn=>{
+  btn.addEventListener("click", ()=>{
+    simSpeed=parseFloat(btn.dataset.speed);
+    document.querySelectorAll(".speed-buttons button").forEach(b=>b.classList.remove("selected"));
+    btn.classList.add("selected");
+  });
+});
+
+// =======================
+// Upload custom element
+// =======================
+document.getElementById("uploadFile").addEventListener("change",(e)=>{
+  const file = e.target.files[0];
+  if(!file) return;
+  const img = new Image();
+  img.onload = ()=>{
+    const canvas2 = document.createElement("canvas");
+    canvas2.width = img.width;
+    canvas2.height = img.height;
+    const ctx2 = canvas2.getContext("2d");
+    ctx2.drawImage(img,0,0);
+    const data = ctx2.getImageData(0,0,img.width,img.height).data;
+    const pixels = [];
+    const colors = [];
+    for(let y=0;y<img.height;y++){
+      let row="";
+      for(let x=0;x<img.width;x++){
+        const i = (y*img.width+x)*4;
+        const r = data[i], g=data[i+1], b=data[i+2], a=data[i+3];
+        if(a>0){
+          row+="1";
+          colors.push(`rgba(${r},${g},${b},${a/255})`);
+        }else row+="0";
+      }
+      pixels.push(row);
+    }
+    const customObj = {name:file.name,pixels,colors};
+    objects.push(customObj);
+    createPalette();
+  };
+  img.src = URL.createObjectURL(file);
+});
+
+// =======================
+// Background color
+// =======================
+document.getElementById("bgColor").addEventListener("input",()=>{
+  draw();
+});
+</script>
+<script>
+// =======================
+// Mod system
+// =======================
+const mods = []; // store loaded mods
+
+// Create mod manager UI
+const modManagerDiv = document.createElement("div");
+modManagerDiv.style.display = "flex";
+modManagerDiv.style.flexDirection = "column";
+modManagerDiv.style.gap = "5px";
+modManagerDiv.innerHTML = `<strong>Mods</strong>`;
+document.querySelector(".sidebar").appendChild(modManagerDiv);
+
+// Input to add mod snippet
+const modInput = document.createElement("textarea");
+modInput.placeholder = "Paste HTML/JS snippet here...";
+modInput.rows = 5;
+modInput.cols = 15;
+modManagerDiv.appendChild(modInput);
+
+// Button to add mod
+const addModBtn = document.createElement("button");
+addModBtn.textContent = "Add Mod";
+modManagerDiv.appendChild(addModBtn);
+
+// Button to remove all mods
+const removeModsBtn = document.createElement("button");
+removeModsBtn.textContent = "Remove All Mods";
+modManagerDiv.appendChild(removeModsBtn);
+
+addModBtn.addEventListener("click", () => {
+  const code = modInput.value.trim();
+  if(!code) return;
+
+  // Create a container div for the mod
+  const modContainer = document.createElement("div");
+  document.body.appendChild(modContainer);
+
+  // Try to run snippet
+  try {
+    const script = document.createElement("script");
+    script.type = "text/javascript";
+    script.textContent = code;
+    modContainer.appendChild(script);
+    mods.push({container: modContainer, code});
+    alert("Mod loaded!");
+  } catch(e){
+    console.error("Error loading mod:", e);
+    alert("Failed to load mod. Check console.");
+  }
+
+  modInput.value = "";
+});
+
+removeModsBtn.addEventListener("click", ()=>{
+  mods.forEach(mod => {
+    document.body.removeChild(mod.container);
+  });
+  mods.length = 0;
+  alert("All mods removed!");
+});
+</script>
